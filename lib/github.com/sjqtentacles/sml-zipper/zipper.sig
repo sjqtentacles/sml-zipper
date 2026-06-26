@@ -25,6 +25,7 @@ sig
     type 'a zipper
 
     val fromList    : 'a list -> 'a zipper        (* focuses head; raises Empty on [] *)
+    val fromListOpt : 'a list -> 'a zipper option  (* NONE on [] *)
     val toList      : 'a zipper -> 'a list         (* full list, order preserved *)
 
     val focus       : 'a zipper -> 'a
@@ -35,9 +36,19 @@ sig
     val atStart     : 'a zipper -> bool
     val atEnd       : 'a zipper -> bool
 
+    (* Jump to the first/last element, or to a given 0-based index. *)
+    val start       : 'a zipper -> 'a zipper
+    val toEnd       : 'a zipper -> 'a zipper
+    val moveTo      : int -> 'a zipper -> 'a zipper option
+
     val insertLeft  : 'a -> 'a zipper -> 'a zipper (* insert just left of focus *)
     val insertRight : 'a -> 'a zipper -> 'a zipper (* insert just right of focus *)
     val delete      : 'a zipper -> 'a zipper option(* remove focus; NONE if now empty *)
+
+    (* Whole-structure transforms. map preserves the focus position. *)
+    val map         : ('a -> 'b) -> 'a zipper -> 'b zipper
+    val foldl       : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b
+    val foldr       : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b
 
     val length      : 'a zipper -> int
     val position    : 'a zipper -> int             (* 0-based index of the focus *)
@@ -61,8 +72,31 @@ sig
 
     val up    : 'a zipper -> 'a zipper option
     val down  : 'a zipper -> 'a zipper option       (* to first child *)
+    val downAt : int -> 'a zipper -> 'a zipper option (* to nth child (0-based) *)
     val left  : 'a zipper -> 'a zipper option       (* to left sibling *)
     val right : 'a zipper -> 'a zipper option       (* to right sibling *)
+
+    (* Navigation helpers. leftmost/rightmost move among siblings (a no-op at
+       the root since the root has no siblings). root rebuilds and refocuses
+       the root, distinct from toTree which discards the zipper. *)
+    val leftmost  : 'a zipper -> 'a zipper
+    val rightmost : 'a zipper -> 'a zipper
+    val root      : 'a zipper -> 'a zipper
+
+    (* Structural edits at the focus.
+       insertChild prepends a subtree as the focus's first child.
+       insertLeft/insertRight add a sibling next to the focus (NONE at the root,
+       which has no siblings). deleteNode removes the focused subtree and moves
+       focus to a sibling or the parent (NONE if it was the lone root). *)
+    val insertChild : 'a tree -> 'a zipper -> 'a zipper
+    val insertLeft  : 'a tree -> 'a zipper -> 'a zipper option
+    val insertRight : 'a tree -> 'a zipper -> 'a zipper option
+    val deleteNode  : 'a zipper -> 'a zipper option
+
+    (* Whole-tree traversals over the focused subtree, root-then-children. *)
+    val preorder  : 'a zipper -> 'a list
+    val postorder : 'a zipper -> 'a list
+    val fold      : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b  (* preorder fold *)
 
     val isTop    : 'a zipper -> bool
     val children : 'a zipper -> 'a tree list         (* children of the focus *)

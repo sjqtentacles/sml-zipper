@@ -143,6 +143,85 @@ struct
                  case T.subtree c0 of T.Node (v, _) => v)
       val () = checkInt "subtree child count of node 2" (2,
                  case T.subtree c0 of T.Node (_, cs) => List.length cs)
+
+      (* ------------------- new ListZipper ops ------------------- *)
+      val () = section "ListZipper: fromListOpt / start / toEnd / moveTo"
+      val () = checkBool "fromListOpt [] = NONE" (true, not (Option.isSome (L.fromListOpt ([] : int list))))
+      val () = checkBool "fromListOpt nonempty"
+                 (true, (case L.fromListOpt [1,2,3] of SOME zz => L.focus zz = 1 | NONE => false))
+      val () = checkInt "start focuses head" (10, L.focus (L.start z2))
+      val () = checkBool "start atStart" (true, L.atStart (L.start z2))
+      val () = checkInt "toEnd focuses last" (50, L.focus (L.toEnd z))
+      val () = checkBool "toEnd atEnd" (true, L.atEnd (L.toEnd z))
+      val () = checkIntList "start preserves list" ([10,20,30,40,50], L.toList (L.start z2))
+      val () = checkInt "moveTo 3" (40, L.focus (must (L.moveTo 3 z)))
+      val () = checkInt "moveTo 0" (10, L.focus (must (L.moveTo 0 zEnd)))
+      val () = checkBool "moveTo out of range NONE" (true, not (Option.isSome (L.moveTo 9 z)))
+      val () = checkBool "moveTo negative NONE" (true, not (Option.isSome (L.moveTo ~1 z)))
+
+      val () = section "ListZipper: map / folds"
+      val mz = L.map (fn x => x + 1) z2
+      val () = checkIntList "map applies to all" ([11,21,31,41,51], L.toList mz)
+      val () = checkInt "map preserves focus position" (2, L.position mz)
+      val () = checkInt "map focus value" (31, L.focus mz)
+      val () = checkInt "foldl sum" (150, L.foldl (op +) 0 z)
+      val () = checkIntList "foldr cons rebuilds order"
+                 ([10,20,30,40,50], L.foldr (op ::) [] z)
+
+      (* ------------------- new TreeZipper ops ------------------- *)
+      val () = section "TreeZipper: downAt / leftmost / rightmost / root"
+      val () = checkInt "downAt 0" (2, T.focus (must (T.downAt 0 tz)))
+      val () = checkInt "downAt 1" (3, T.focus (must (T.downAt 1 tz)))
+      val () = checkInt "downAt 2" (4, T.focus (must (T.downAt 2 tz)))
+      val () = checkBool "downAt out of range NONE" (true, not (Option.isSome (T.downAt 5 tz)))
+      val () = checkBool "downAt negative NONE" (true, not (Option.isSome (T.downAt ~1 tz)))
+      val () = checkInt "leftmost from node 4" (2, T.focus (T.leftmost c2))
+      val () = checkInt "rightmost from node 2" (4, T.focus (T.rightmost c0))
+      val () = checkInt "root from deep node" (1, T.focus (T.root g1))
+      val () = checkBool "root rebuilds sample" (true, T.toTree (T.root g1) = sample)
+      val () = checkBool "leftmost/rightmost at root no-op" (true, T.focus (T.leftmost tz) = 1)
+
+      val () = section "TreeZipper: structural edits"
+      val ic = T.insertChild (T.leaf 99) c0   (* node 2 gains first child 99 *)
+      val expIc =
+        T.Node (1,
+          [ T.Node (2, [T.leaf 99, T.leaf 5, T.leaf 6]),
+            T.leaf 3,
+            T.Node (4, [T.leaf 7]) ])
+      val () = checkBool "insertChild reflected" (true, T.toTree ic = expIc)
+      val il = must (T.insertLeft (T.leaf 88) c1)  (* sibling 88 left of node 3 *)
+      val expIl =
+        T.Node (1,
+          [ T.Node (2, [T.leaf 5, T.leaf 6]),
+            T.leaf 88,
+            T.leaf 3,
+            T.Node (4, [T.leaf 7]) ])
+      val () = checkBool "insertLeft sibling reflected" (true, T.toTree il = expIl)
+      val () = checkInt "insertLeft keeps focus on node 3" (3, T.focus il)
+      val ir = must (T.insertRight (T.leaf 77) c1) (* sibling 77 right of node 3 *)
+      val expIr =
+        T.Node (1,
+          [ T.Node (2, [T.leaf 5, T.leaf 6]),
+            T.leaf 3,
+            T.leaf 77,
+            T.Node (4, [T.leaf 7]) ])
+      val () = checkBool "insertRight sibling reflected" (true, T.toTree ir = expIr)
+      val () = checkBool "insertLeft at root NONE" (true, not (Option.isSome (T.insertLeft (T.leaf 0) tz)))
+      val dn = must (T.deleteNode c1)  (* delete node 3, focus moves to node 4 *)
+      val expDn =
+        T.Node (1,
+          [ T.Node (2, [T.leaf 5, T.leaf 6]),
+            T.Node (4, [T.leaf 7]) ])
+      val () = checkBool "deleteNode removes node 3" (true, T.toTree dn = expDn)
+      val () = checkInt "deleteNode focuses right sibling" (4, T.focus dn)
+      val () = checkBool "deleteNode lone root NONE"
+                 (true, not (Option.isSome (T.deleteNode (T.fromTree (T.leaf 1)))))
+
+      val () = section "TreeZipper: traversals"
+      val () = checkIntList "preorder from root" ([1,2,5,6,3,4,7], T.preorder tz)
+      val () = checkIntList "postorder from root" ([5,6,2,3,7,4,1], T.postorder tz)
+      val () = checkIntList "preorder from subtree (node 2)" ([2,5,6], T.preorder c0)
+      val () = checkInt "fold sums subtree" (28, T.fold (op +) 0 tz)
     in
       Harness.run ()
     end

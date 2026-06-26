@@ -27,6 +27,7 @@ structure Zipper : sig
   structure ListZipper : sig
     type 'a zipper
     val fromList    : 'a list -> 'a zipper        (* raises Empty on [] *)
+    val fromListOpt : 'a list -> 'a zipper option  (* NONE on [] *)
     val toList      : 'a zipper -> 'a list
     val focus       : 'a zipper -> 'a
     val setFocus    : 'a -> 'a zipper -> 'a zipper
@@ -34,9 +35,15 @@ structure Zipper : sig
     val right       : 'a zipper -> 'a zipper option
     val atStart     : 'a zipper -> bool
     val atEnd       : 'a zipper -> bool
+    val start       : 'a zipper -> 'a zipper        (* jump to first element *)
+    val toEnd       : 'a zipper -> 'a zipper         (* jump to last element *)
+    val moveTo      : int -> 'a zipper -> 'a zipper option  (* 0-based *)
     val insertLeft  : 'a -> 'a zipper -> 'a zipper
     val insertRight : 'a -> 'a zipper -> 'a zipper
     val delete      : 'a zipper -> 'a zipper option
+    val map         : ('a -> 'b) -> 'a zipper -> 'b zipper  (* keeps focus pos *)
+    val foldl       : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b
+    val foldr       : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b
     val length      : 'a zipper -> int
     val position    : 'a zipper -> int
   end
@@ -52,8 +59,19 @@ structure Zipper : sig
     val setFocus : 'a -> 'a zipper -> 'a zipper
     val up    : 'a zipper -> 'a zipper option
     val down  : 'a zipper -> 'a zipper option
+    val downAt : int -> 'a zipper -> 'a zipper option  (* nth child, 0-based *)
     val left  : 'a zipper -> 'a zipper option
     val right : 'a zipper -> 'a zipper option
+    val leftmost  : 'a zipper -> 'a zipper            (* first sibling *)
+    val rightmost : 'a zipper -> 'a zipper            (* last sibling *)
+    val root      : 'a zipper -> 'a zipper            (* refocus the root *)
+    val insertChild : 'a tree -> 'a zipper -> 'a zipper
+    val insertLeft  : 'a tree -> 'a zipper -> 'a zipper option
+    val insertRight : 'a tree -> 'a zipper -> 'a zipper option
+    val deleteNode  : 'a zipper -> 'a zipper option
+    val preorder  : 'a zipper -> 'a list
+    val postorder : 'a zipper -> 'a list
+    val fold      : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b  (* preorder *)
     val isTop    : 'a zipper -> bool
     val children : 'a zipper -> 'a tree list
   end
@@ -74,6 +92,19 @@ val tree = T.Node (1, [T.Node (2, [T.leaf 5, T.leaf 6]), T.leaf 3])
 val z  = T.fromTree tree
 val n6 = valOf (T.right (valOf (T.down (valOf (T.down z)))))  (* focus 6 *)
 val tree' = T.toTree (T.modify (fn x => x * 100) n6)          (* 6 -> 600 *)
+
+(* New helpers *)
+val [1,2,5,6,3] = T.preorder z                 (* root-then-children *)
+val n3 = valOf (T.downAt 1 z)                  (* jump straight to 2nd child *)
+val z' = valOf (T.insertRight (T.leaf 4) n3)   (* add a sibling after node 3 *)
+val rootZ = T.root n6                          (* climb back, refocus the root *)
+
+structure L2 = Zipper.ListZipper
+val lz = L2.fromList [10,20,30,40,50]
+val SOME at3 = L2.moveTo 3 lz                  (* focus 40 *)
+val [11,21,31,41,51] = L2.toList (L2.map (fn x => x + 1) lz)
+val 150 = L2.foldl (op +) 0 lz
+
 ```
 
 Running [`examples/demo.sml`](examples/demo.sml) with `make example` prints:
@@ -133,20 +164,23 @@ examples/
   demo.sml       list + tree zipper walkthrough
 test/
   harness.sml    shared assertion harness
-  test.sml       navigation / edit / rebuild vectors (56 checks)
+  test.sml       navigation / edit / rebuild vectors (94 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-56 deterministic checks. For the list zipper, pure movement never changes
-`toList`, and `setFocus`/`insertLeft`/`insertRight`/`delete` edit exactly the
-right spot (with persistence verified). For the tree zipper, every navigation
-path followed by `toTree` rebuilds the original tree (navigation is an identity
-on the structure), boundary moves return `NONE` (above root, below leaf, past
-first/last sibling), and `modify`/`setFocus` at a focus show up at the correct
-node after rebuilding. Run `make all-tests` to verify identical output under both
+94 deterministic checks. For the list zipper, pure movement never changes
+`toList`, jump helpers (`start`/`toEnd`/`moveTo`) land on the right element,
+`map` preserves the focus position, `foldl`/`foldr` traverse in list order, and
+`setFocus`/`insertLeft`/`insertRight`/`delete` edit exactly the right spot (with
+persistence verified). For the tree zipper, every navigation path followed by
+`toTree` rebuilds the original tree, `downAt`/`leftmost`/`rightmost`/`root` reach
+the expected nodes, structural edits (`insertChild`/`insertLeft`/`insertRight`/
+`deleteNode`) produce the expected rebuilt tree and move focus sensibly, boundary
+moves return `NONE`, and `preorder`/`postorder`/`fold` visit nodes in the
+documented order. Run `make all-tests` to verify identical output under both
 compilers.
 
 ## License
