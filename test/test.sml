@@ -164,6 +164,13 @@ struct
       val () = checkIntList "map applies to all" ([11,21,31,41,51], L.toList mz)
       val () = checkInt "map preserves focus position" (2, L.position mz)
       val () = checkInt "map focus value" (31, L.focus mz)
+      val seen = ref []
+      fun record x = (seen := x :: !seen; x)
+      fun order z = (seen := []; ignore (L.map record z); List.rev (!seen))
+      val () = checkIntList "map visits in list order, focus in the middle"
+                 ([10,20,30,40,50], order z2)
+      val () = checkIntList "map visits in list order, focus at the end"
+                 ([1,2,3], order (must (L.moveTo 2 (L.fromList [1,2,3]))))
       val () = checkInt "foldl sum" (150, L.foldl (op +) 0 z)
       val () = checkIntList "foldr cons rebuilds order"
                  ([10,20,30,40,50], L.foldr (op ::) [] z)
