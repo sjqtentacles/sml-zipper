@@ -62,7 +62,14 @@ struct
           else (case right z of SOME z' => moveTo i z' | NONE => NONE)
         end
 
-    fun map f (Zip (l, x, r)) = Zip (List.map f l, f x, List.map f r)
+    (* `l` is stored reversed; un-reverse it so `f` runs in list order. *)
+    fun map f (Zip (l, x, r)) =
+      let
+        val l' = List.rev (List.map f (List.rev l))
+        val x' = f x
+      in
+        Zip (l', x', List.map f r)
+      end
 
     fun foldl f init (Zip (l, x, r)) =
       List.foldl f init (List.revAppend (l, x :: r))

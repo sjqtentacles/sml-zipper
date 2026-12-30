@@ -164,14 +164,14 @@ examples/
   demo.sml       list + tree zipper walkthrough
 test/
   harness.sml    shared assertion harness
-  test.sml       navigation / edit / rebuild vectors (94 checks)
+  test.sml       navigation / edit / rebuild vectors (96 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-94 deterministic checks. For the list zipper, pure movement never changes
+96 deterministic checks. For the list zipper, pure movement never changes
 `toList`, jump helpers (`start`/`toEnd`/`moveTo`) land on the right element,
 `map` preserves the focus position, `foldl`/`foldr` traverse in list order, and
 `setFocus`/`insertLeft`/`insertRight`/`delete` edit exactly the right spot (with

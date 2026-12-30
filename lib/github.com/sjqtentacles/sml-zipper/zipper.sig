@@ -45,7 +45,8 @@ sig
     val insertRight : 'a -> 'a zipper -> 'a zipper (* insert just right of focus *)
     val delete      : 'a zipper -> 'a zipper option(* remove focus; NONE if now empty *)
 
-    (* Whole-structure transforms. map preserves the focus position. *)
+    (* Whole-structure transforms. map preserves the focus position
+       and applies its function in list order. *)
     val map         : ('a -> 'b) -> 'a zipper -> 'b zipper
     val foldl       : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b
     val foldr       : ('a * 'b -> 'b) -> 'b -> 'a zipper -> 'b
